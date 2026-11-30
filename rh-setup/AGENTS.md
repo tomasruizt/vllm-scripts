@@ -8,7 +8,7 @@
 * When creating PRs that are meant only for reviewing changes between two commits, don't mention the PRs or issues, because they become polluted with these references.
 * structure code top-down. i.e. top in the file is high-level code/policy, while below is lower-level code that is used by the higher-level code.
 * to use GPUs, reserve them over canhazgpu (https://github.com/russellb/canhazgpu).
-* The available GPU machines and clusters (hosts, GPU models, how to get a GPU, envs) are documented in `~/code/priv-knowledge-base/clusters.md`. Check it before concluding that some hardware is not available, and update it when you learn something new about a host.
+* The available GPU machines and clusters (hosts, GPU models, how to get a GPU, envs) are documented in `~/code/priv-knowledge-base/clusters.md`. Check it before concluding that some hardware is not available. It is a how-to, not a work log: only record long-term knowledge there (how to connect, get GPUs, storage, lasting gotchas), by editing the section of the host it applies to and following the editing rules at the top of the file. Don't append dated incident notes.
 * When creating Jira tickets, fill the fields listed in `~/code/priv-knowledge-base/jira.md`, otherwise the ticket does not show up on my board.
 * Before stating spec-decode facts (K, block_size, AV, ReplaySSM, RecoverSSM), check `vllm-scripts/rh-setup/spec-decode-glossary.md`.
 * when writing md files, dont break lines unless there is a good reason, since e.g. on Github your lines will be wrapped. Let the IDE / website take care of rendering, so you don't have to. I suggest only breaking lines after a dot, or similar.
@@ -33,6 +33,7 @@
 * When doing sweeps over concurrencies and comparing methods, we need to be mindful of the runtime. In particular, running a workload at c8 is going to be much slower than at c256. We need to size the workload so as to spend ~30s per measurement (independent of batch size). Because we are running this accross K different c levels, and N different n_runs. Perhaps we can randomly subsample the workload for smaller c, and not compare absolute runtimes. We need to be smart about this!!! Think about the design before spending many hours running stuff!
 * When A/B comparing builds or kernels on shared GPUs, interleave them on the same GPUs (A/B/A/B, and swap GPUs between repeats) instead of pinning each variant to its own GPU. GPU-to-GPU clock, thermal and power-cap differences are often as large as the effect we measure.
 * When estimating the runtime of sweeps, differentiate between the total sequential runtime across all variants, and the minimal runtime, if we could run all variants in parallel. Then connect this with our actually avilable resources for benchmarking.
+* Estimate runtimes from the work, never from timeouts (a timeout follows from the estimate): e.g. cases × time per case plus compile and load. Make job scripts log `elapsed_time=X` at appropriate times.
 * launch workloads on remote machines in asynchronous mode, so your main loop is never blocked, and you can continue to receive instructions and continue to perform other tasks.
 * Keep your diffs small, the code vertically compact, and indentation small. Use functions to get rid of indentation. Use variables to avoid large multi-line calls that. Try to put the bodies of loops in a function to make it ovious what comes out of the loop. Use pure functions when possible. Staircase-shaped code that is with context managers, loops, list and object creations, etc. should be generally avoided. Use type hints whenever you can.
 * in unit tests dont set monkeypatch.setenv("VLLM_USE_V2_MODEL_RUNNER", "1"), this should be set by the caller
@@ -45,6 +46,7 @@
 * When you reference a commit, please provide a bit of context in parenthesis. e.g. (main on 2026-10-12), or (from PR #1234).
 * For smoke testing large benchmarks, we can use a small clone of the model: https://huggingface.co/collections/inference-optimization/small-models this is useful to catch any programming mistakes.
 * Choose the cheapest GPU that can still run a workload (even if its on a cluster). This is more a guiding principle than a strict rule. Build tooling so that running code on clusters and getting files out is as easy as doing so locally.
+* When I ask to cleanup, I mean local worktrees that we created, bench scripts & analysis code, etc. Clean the code, commit and push whatever is useful long-term, and release space.
 
 # beads (shared by agents of all providers):
 * Track tasks and durable knowledge in beads (`bd`), so agents of different providers can collaborate. The database lives in the private repo `~/code/priv-knowledge-base/.beads`. `~/code/rh/.beads/redirect` and `vllm-scripts/.beads/redirect` (git-ignored) point there, so `bd` works from both.
