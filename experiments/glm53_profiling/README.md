@@ -31,7 +31,7 @@ Two tools for looking inside the serving runs of [../glm53_agentx](../glm53_agen
 
 The [Nsight Perf SDK for AI](https://github.com/NVIDIA/nsight-perf-sdk-for-ai) (beta preview update 1, 2026-11-17) is an always-on GPU and CUDA tracer. A daemon runs next to the workload, so a serving process can be traced without restarting it under a profiler, and the trace exports to Perfetto or to DuckDB and parquet. `nsight.sh` traces a vLLM server under an AgentX workload on one B200.
 
-Status: the setup works and records GPU kernel timings. A complete traced serving run with the profiling permission is still pending (see "Runs").
+Status: the setup works. `nsight-c8-5` is a complete traced serving run with GPU kernel timings, on the small clone (see "Runs"). The real model at TP4 is not traced yet.
 
 ### What it takes on a B200 node
 
@@ -51,6 +51,7 @@ Model: `inference-optimization/GLM-5.3-Flash-2.6B-A2.3B-small` (a small clone of
 |---|---|---|
 | `nsight-c8-1` | none | Complete: 54 requests, 0 errors, 14 snapshots, 191 MB of parquet. CPU-side trace only. |
 | `nsight-c8-2`, `nsight-c8-4` | `CAP_PERFMON` | Trace with GPU timings, but it only covers server startup: the AgentX client failed on its setup (incomplete HF cache on a fresh disk, fixed in the scripts since). |
+| `nsight-c8-5` | `CAP_PERFMON` | Complete: 54 requests, 0 errors, 15 snapshots, 338 MB of parquet. Trace with GPU timings over startup and serving. |
 
 What `nsight-c8-1` shows about vLLM (324 s of serving, CPU side):
 
@@ -58,7 +59,17 @@ What `nsight-c8-1` shows about vLLM (324 s of serving, CPU side):
 - About 34 immediate kernel launches per step outside the graph (sampler and bookkeeping, e.g. `TopPSamplingFromProbKernel`, `cunn_SoftMaxForward`, `_token_request_mapping_kernel`), plus about 9 async memcpys.
 - The driver calls take about 190 µs of CPU time per step (5% of the step), tracing overhead included. There is no untraced baseline for this run.
 
-What the `CAP_PERFMON` traces add: GPU start and end times for every kernel (97,298 CUDA graph node launches and 12,044 immediate launches, all populated) and 419,768 PM counter samples.
+What the `CAP_PERFMON` traces add: GPU start and end times for every kernel and PM counter samples. In `nsight-c8-5` that is 5,135,707 CUDA graph node launches and 2,141,418 immediate launches (all with GPU start and end times) and 418,997 PM counter samples.
+
+Kernel time on the GPU in `nsight-c8-5` (427 s of trace, startup included): 40.3 s in CUDA graph nodes and 28.5 s in immediate launches. The largest kernels by GPU time:
+
+| Kernel | Launches | GPU time (s) | Share |
+|---|---|---|---|
+| `nvjet_sm100_tst_192x8_64x8_2x1_v_bz_splitK_TNT` (GEMM) | 62,365 | 11.9 | 17.3% |
+| vLLM CuTe DSL linear kernel | 561,432 | 6.9 | 10.0% |
+| `bmm_Bfloat16...s6` | 138,654 | 6.7 | 9.7% |
+| `nvjet_sm100_tst_128x8_64x12_2x1_v_bz_splitK_TNT` (GEMM) | 127,847 | 4.4 | 6.4% |
+| `cunn_SoftMaxForward` | 63,571 | 2.8 | 4.1% |
 
 ## Running it
 
