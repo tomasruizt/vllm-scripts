@@ -105,3 +105,12 @@ make analyze-reduced RUN_ID=topk-topp-reduced-b300-20261104
 ```
 
 The corrected rerun is `topk-topp-reduced-prod-hint-b300-20261104`, pinned to the same GPU 5. It resolves Triton's production `has_topp_only_rows` hint outside timing. Earlier runs used the conservative default, adding seven unnecessary launches to small uniform top-k+top-p cases. `verify_dispatch.py` validates exact output compatibility and profiles 7→0 launches for uniform combined filtering, with 7→7 retained for mixed batches. [Corrected 54-case results](report/topk-topp-reduced-prod-hint-b300-20261104/summary.md) supersede the earlier reduced comparison for production dispatch.
+
+## PR #66792 verification
+
+- `suite_job.sh`: one GPU job with the 112-case report suite and the GLM-5.3-Flash top-p rows (3 passes, order rotated) plus the robustness cases, for main's kernel vs. two kernel files (`head.py`, `new.py`). Summarize with `duckdb < suite_summary.sql` in the fetched run folder.
+- `robust_bench.py`: the review's robustness cases (grammar masks, logit bias, forced tokens, deep k-th logits, k = vocab − 1, finfo.min ties) with the exact check. `robust_run.sh` runs it with the kernel tests on the B200 host.
+- `fuzz_check.py`: randomized exactness check of a kernel file against an FP64 reference (row sources incl. NaN and grammar masks, batch sizes across launch chunks, per-row k and p, CUDA graph replays).
+- `verify_job.sh`: kernel tests, sampler and watermarking suites, compute-sanitizer memcheck and racecheck, and the fuzz check, as selectable steps.
+- `spill_probe.py`: ptxas spill stats of the kernel for a given arch, and whether each local-memory access sits inside a loop.
+- `vr_ab.py`: main's kernel vs. any number of kernel files (`NAME=KERNEL.py`) on bench_fixed.
