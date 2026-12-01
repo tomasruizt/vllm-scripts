@@ -1,0 +1,63 @@
+# Written on 2026-12-01, before the first run. One expectation per line: config, what I expect, jq expression over the JSON line that must print true.
+# "all" applies to every config. Checks on the whole server log (line count, startup, warnings) are in check.sh.
+all	the four top-level keys	keys == ["backends", "generation_config", "generation_config_source", "vllm_config"]
+all	no memory addresses in any value	[.. | strings | select(test("0x[0-9a-f]{6,}"))] | length == 0
+all	no value longer than 1000 characters	[.. | strings | select(length > 1000)] | length == 0
+all	the API key that the client sends is not in the line	tostring | test("SECRET") | not
+all	backends of the target are reported	(.backends.target | length) >= 1
+all	the number of KV cache blocks is resolved	.vllm_config.cache_config.num_gpu_blocks > 0
+c01_fp8	quantization is fp8	.vllm_config.model_config.quantization == "fp8"
+c01_fp8	64 attention layers on one backend	[.backends.target[] | select(.kind == "attention") | .n_layers] == [64]
+c01_fp8	a linear row with an FP8 kernel (not "unquantized"). Corrected after run1: I also expected a weight dtype in the row, but vLLM's table has none for kernels.	[.backends.target[] | select(.kind == "linear" and (.backend | test("Fp8")))] | length >= 1
+c01_fp8	Added after run1: the quantization config shows its attributes, not only its class name	.vllm_config.quant_config.type == "Fp8Config" and .vllm_config.quant_config.activation_scheme == "dynamic"
+c01_fp8	no MoE row and no draft model	([.backends.target[] | select(.kind == "moe")] | length == 0) and (.backends | has("draft") | not)
+c01_fp8	generation config comes from the repo's file, with temperature 0.6	(.generation_config_source == "generation_config.json of Qwen/Qwen3-32B-FP8") and (.generation_config.temperature == 0.6)
+c01_fp8	no speculative config	.vllm_config.speculative_config == null
+c02_eagle3	method is detected as eagle3 from the speculator's config	.vllm_config.speculative_config.method == "eagle3"
+c02_eagle3	K = 3. Corrected after run1: vLLM requires num_speculative_tokens for this speculator, so it is passed explicitly.	.vllm_config.speculative_config.num_speculative_tokens == 3
+c02_eagle3	the draft model is the speculator repo	.vllm_config.speculative_config.draft_model_config.model == "RedHatAI/Qwen3-32B-speculator.eagle3"
+c02_eagle3	the draft has one attention layer	[.backends.draft[] | select(.kind == "attention") | .n_layers] == [1]
+c02_eagle3	the draft's linear layers are unquantized bfloat16, the target's are FP8	([.backends.draft[] | select(.kind == "linear") | .backend] | all(. == "unquantized")) and ([.backends.target[] | select(.kind == "linear" and .backend != "unquantized")] | length >= 1)
+c02_eagle3	the draft's rope_theta equals the target's (1000000)	.vllm_config.speculative_config.draft_model_config.hf_text_config.rope_parameters.rope_theta == 1000000 and .vllm_config.model_config.hf_text_config.rope_parameters.rope_theta == 1000000
+c02_eagle3	the draft's max_model_len equals the target's (4096)	.vllm_config.speculative_config.draft_model_config.max_model_len == 4096
+c03_dspark	method is detected as dspark	.vllm_config.speculative_config.method == "dspark"
+c03_dspark	K = 7 comes from the speculator's metadata (block_size 7)	.vllm_config.speculative_config.num_speculative_tokens == 7
+c03_dspark	backends of the draft are reported	(.backends.draft | length) >= 1
+c03_dspark	36 attention layers in the target	[.backends.target[] | select(.kind == "attention") | .n_layers] | add == 36
+c04_ngram	method is ngram with K = 4	.vllm_config.speculative_config.method == "ngram" and .vllm_config.speculative_config.num_speculative_tokens == 4
+c04_ngram	no draft backends. Corrected after run1: I also expected no draft model config, but vLLM fills it with a copy of the target's config for ngram.	(.backends | has("draft") | not) and (.vllm_config.speculative_config.draft_model_config.model == "Qwen/Qwen3-0.6B")
+c04_ngram	28 attention layers	[.backends.target[] | select(.kind == "attention") | .n_layers] | add == 28
+c05_dsv3_tp2_ep	TP=2 with expert parallel on an MoE model	.vllm_config.parallel_config.tensor_parallel_size == 2 and .vllm_config.parallel_config.enable_expert_parallel and .vllm_config.parallel_config.is_moe_model
+c05_dsv3_tp2_ep	the attention backend is an MLA backend	[.backends.target[] | select(.kind == "attention") | .backend] | all(test("MLA"))
+c05_dsv3_tp2_ep	an MoE row with 1 or 2 layers	[.backends.target[] | select(.kind == "moe") | .n_layers] | add | (. == 1 or . == 2)
+c05_dsv3_tp2_ep	the all2all backend is resolved (not "auto")	.vllm_config.parallel_config.all2all_backend != "auto"
+c06_moe_dp2_ep	DP size stays 2, because MoE DP ranks with expert parallel are not independent	.vllm_config.parallel_config.data_parallel_size == 2
+c06_moe_dp2_ep	expert parallel on an MoE model	.vllm_config.parallel_config.enable_expert_parallel and .vllm_config.parallel_config.is_moe_model
+c06_moe_dp2_ep	10 MoE layers	[.backends.target[] | select(.kind == "moe") | .n_layers] | add == 10
+c07_dsv4	the DeepSeek V4 architecture	.vllm_config.model_config.hf_text_config.architectures == ["DeepseekV4ForCausalLM"]
+c07_dsv4	attention and MoE rows exist	([.backends.target[] | select(.kind == "attention")] | length >= 1) and ([.backends.target[] | select(.kind == "moe")] | length >= 1)
+c07_dsv4	generation config comes from the repo's file. Changed after run1: the model is now the DeepSeek-V4-Pro small clone, because DSV4-tiny-empty fails in weight loading.	.generation_config_source == "generation_config.json of inference-optimization/DeepSeek-V4-Pro-3.7B-A3.4B-small"
+c08_pooling	the pooling runner	.vllm_config.scheduler_config.runner_type == "pooling"
+c08_pooling	max_model_len is the model's 512	.vllm_config.model_config.max_model_len == 512
+c08_pooling	12 attention layers and no MoE row	([.backends.target[] | select(.kind == "attention") | .n_layers] | add == 12) and ([.backends.target[] | select(.kind == "moe")] | length == 0)
+c08_pooling	the repo has no generation_config.json, so the source is the model config	.generation_config_source | startswith("model config (generation_config.json not loaded: BAAI/bge-small-en-v1.5 does not appear to have a file named generation_config.json")
+c08_pooling	weights are float16. Corrected after run1: I expected the checkpoint's float32, but vLLM resolves dtype "auto" to float16 for this model, and the line shows the resolved value.	([.backends.target[] | select(.kind == "linear") | .w] | all(. == "float16")) and .vllm_config.model_config.dtype == "torch.float16"
+c09_flags	--generation-config vllm and the override are shown	.vllm_config.model_config.generation_config == "vllm" and .vllm_config.model_config.override_generation_config == {"temperature": 0.5}
+c09_flags	the file is still loaded and named as the source	.generation_config_source == "generation_config.json of Qwen/Qwen3-0.6B"
+c09_flags	KV cache dtype fp8 and eager mode	.vllm_config.cache_config.cache_dtype == "fp8" and .vllm_config.model_config.enforce_eager
+c09_flags	the hf override reaches the text config	.vllm_config.model_config.hf_text_config.max_position_embeddings == 16384
+c10_broken_generation_config	the source names the typo as the reason for the fallback	(.generation_config_source | startswith("model config (generation_config.json not loaded: It looks like the config file at")) and (.generation_config_source | test("is not a valid JSON file"))
+c10_broken_generation_config	the marker temperature of the broken file is not used	.generation_config.temperature != 0.123
+c10_broken_generation_config	4 attention layers	[.backends.target[] | select(.kind == "attention") | .n_layers] | add == 4
+# Second round, written on 2026-12-01 before running c11 to c15.
+c11_mm_qwen3vl	the image limit reaches the multimodal config	.vllm_config.model_config.multimodal_config.limit_per_prompt.image.count == 2
+c11_mm_qwen3vl	attention rows for both the vision encoder and the language model (28 decoder layers plus the vision blocks)	[.backends.target[] | select(.kind == "attention") | .n_layers] | add > 28
+c11_mm_qwen3vl	generation config from the repo's file	.generation_config_source == "generation_config.json of Qwen/Qwen3-VL-2B-Instruct"
+c12_lora	LoRA settings are shown	.vllm_config.lora_config.max_lora_rank == 16 and .vllm_config.lora_config.max_loras == 2
+c12_lora	28 attention layers	[.backends.target[] | select(.kind == "attention") | .n_layers] | add == 28
+c13_ct_w4a16	quantization is compressed-tensors, and its config shows attributes instead of a bare class name	.vllm_config.model_config.quantization == "compressed-tensors" and (.vllm_config.quant_config | type == "object")
+c13_ct_w4a16	a linear row with a 4-bit kernel, not "unquantized"	[.backends.target[] | select(.kind == "linear" and .backend != "unquantized")] | length >= 1
+c14_hybrid_granite	a hybrid model: mamba settings are resolved in the cache config	.vllm_config.cache_config.mamba_block_size != null
+c14_hybrid_granite	a mamba layer row and an MoE row	([.backends.target[] | select(.backend | test("(?i)mamba"))] | length >= 1) and ([.backends.target[] | select(.kind == "moe")] | length >= 1)
+c15_pp2	pipeline_parallel_size is 2	.vllm_config.parallel_config.pipeline_parallel_size == 2
+c15_pp2	all 28 attention layers. Changed after run5: the line reported only the first stage (14), which I had expected as a limitation. Fixed in the PR by adding up the stages.	[.backends.target[] | select(.kind == "attention") | .n_layers] | add == 28
