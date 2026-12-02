@@ -10,7 +10,7 @@ Before implementing an experiment runner, collector, analysis or report, read [b
 
 Import reusable code from these packages. Do not copy a report builder or import generic helpers from another experiment's `build_report.py` or `fit_cost_curves.py`. Existing compatibility exports support older consumers, they are not the interface for new code.
 
-If a shared helper almost fits, extend it with explicit parameters and migrate the caller. Keep model settings, workload policy, architecture-specific checks and report wording in the experiment. Check existing runners before creating lifecycle, remote-job, workload-planning or profiler helpers, these are not yet covered by the shared packages.
+If a shared helper almost fits, extend it with explicit parameters and migrate the caller. Keep model settings, workload policy, architecture-specific checks and report wording in the experiment. Bash runners source `benchmarking/serve.sh` for the vLLM server lifecycle and AIPerf cells. Check existing runners before creating remote-job, workload-planning or profiler helpers, these are not yet covered by the shared packages.
 
 Record host CPU load in every serving benchmark with `benchmarking/host_load.sh` and gate cells on it (`gates(..., max_host_load=...)`). Never build, compile or run other heavy CPU work on a host while one of its GPUs is benchmarking, since contention silently lowers throughput.
 
