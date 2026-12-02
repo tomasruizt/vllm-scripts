@@ -1,0 +1,37 @@
+# B200 run box on pirate: a pod that holds the GPUs (sleep), into which the Makefile copies the scripts and starts
+# setup.sh and launch.sh with NO_CHG=1. The model disk is node-local, so the pod is pinned to the node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: gemma4-models}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: lvms-b200-gpu-ib-tier1-storage
+  resources: {requests: {storage: 300Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: gemma4-b200}
+spec:
+  nodeSelector: {kubernetes.io/hostname: b200-02}
+  restartPolicy: Never
+  activeDeadlineSeconds: 28800
+  containers:
+  - name: main
+    image: docker.io/vllm/vllm-openai:v0.34.0
+    command: ["sleep", "infinity"]
+    securityContext: {allowPrivilegeEscalation: false}
+    env:
+    - {name: HOME, value: /models/home}
+    - {name: HF_HOME, value: /models/hf}
+    - {name: VENVS, value: /models/venvs}
+    - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+    - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility"}
+    resources:
+      limits: {nvidia.com/gpu: 5, cpu: "80", memory: 600Gi}
+      requests: {nvidia.com/gpu: 5, cpu: "80", memory: 600Gi}
+    volumeMounts:
+    - {name: models, mountPath: /models}
+    - {name: shm, mountPath: /dev/shm}
+  volumes:
+  - {name: models, persistentVolumeClaim: {claimName: gemma4-models}}
+  - {name: shm, emptyDir: {medium: Memory, sizeLimit: 64Gi}}
