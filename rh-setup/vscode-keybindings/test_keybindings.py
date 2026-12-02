@@ -51,5 +51,32 @@ def test_cmd_n_starts_new_codex_chat(state: str) -> None:
     assert command("cmd+n", state) == "chatgpt.newChat"
 
 
+HYPER_L = "ctrl+shift+alt+cmd+l"
+# Commands of the macOS app menu. VS Code registers their keybindings as native menu
+# accelerators, so a key pressed in a webview runs twice (menu + forwarded keydown).
+MENUBAR_COMMANDS = {"workbench.action.toggleAuxiliaryBar", "workbench.action.toggleSidebarVisibility"}
+
+
+@pytest.mark.parametrize("state", CHAT_STATES)
+def test_hyper_l_hides_chat(state: str) -> None:
+    assert command(HYPER_L, state) == "workbench.action.closeAuxiliaryBar"
+
+
+@pytest.mark.parametrize("state", STATES)
+def test_hyper_l_opens_claude_when_chat_hidden(state: str) -> None:
+    context = {**STATES[state], "auxiliaryBarVisible": False}
+    assert resolve(RULES, HYPER_L, context, DEFAULTS) == "claude-vscode.sidebar.open"
+
+
+def test_hyper_l_opens_claude_from_text_editor() -> None:
+    assert command(HYPER_L, "python") == "claude-vscode.sidebar.open"
+
+
+def test_hyper_l_avoids_menubar_commands() -> None:
+    """Hiding with a menu command ran the key twice from the chat pane: hide, then open again."""
+    hyper_l_commands = {rule["command"] for rule in RULES if rule["key"] == HYPER_L}
+    assert not hyper_l_commands & MENUBAR_COMMANDS
+
+
 def command(key: str, state: str) -> str | None:
     return resolve(RULES, key, STATES[state], DEFAULTS)
