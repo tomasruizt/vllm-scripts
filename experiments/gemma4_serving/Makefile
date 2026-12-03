@@ -25,7 +25,7 @@ deploy:
 # Asynchronous. Wait for SETUP_DONE in $(DATA)/gemma4-setup.log.
 setup:
 	scp -q setup.sh $(REMOTE):$(DATA)/gemma4-setup.sh
-	ssh $(REMOTE) '$(ENV) && nohup bash $(DATA)/gemma4-setup.sh > $(DATA)/gemma4-setup.log 2>&1 &'
+	ssh -f $(REMOTE) '$(ENV) && nohup bash $(DATA)/gemma4-setup.sh > $(DATA)/gemma4-setup.log 2>&1 < /dev/null &'
 
 # Asynchronous. Pass e.g. CONCURRENCIES=4 DURATION=30 for a smoke run. Wait for ALL_DONE in launch.log.
 launch:

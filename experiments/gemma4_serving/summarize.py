@@ -9,7 +9,7 @@ from benchmarking.aiperf import gates, read_artifacts, server_stat, server_total
 from benchmarking.artifacts import write_parquet
 from benchmarking.host_load import cell_span, peak_load, read_host_load
 
-K = {"vllm_nosd": 0, "vllm_mtp5": 5, "vllm_dflash7": 7, "sglang_nosd": 0, "sglang_mtp5": 5}
+K = {"vllm_nosd": 0, "vllm_mtp5": 5, "vllm_dflash7": 7, "vllm_mtp5_av": 5, "vllm_dflash7_av": 7, "vllm_mtp5_av_ctx1536": 5, "vllm_dflash7_av_ctx1536": 7, "sglang_nosd": 0, "sglang_mtp5": 5}
 # Server metric names per engine: preemptions (vLLM counter, SGLang retractions gauge), running and waiting requests (gauges).
 NAMES = {
     "vllm": ("vllm:num_preemptions", "vllm:num_requests_running", "vllm:num_requests_waiting"),

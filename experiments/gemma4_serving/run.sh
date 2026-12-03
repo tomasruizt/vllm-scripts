@@ -63,6 +63,8 @@ start_variant() {
 start_vllm() {
     local variant=$1 port=$2 spec=$3 need
     need=$(capture_needed "$MAX_NUM_SEQS" "$spec")
+    # AV prices verify tokens from dummy steps at 8192 tokens of context by default, far above this workload's ~1.4k.
+    [[ $variant == *_ctx* ]] && local -x VLLM_ADAPTIVE_VERIFICATION_PROFILE_CONTEXT_LEN=${variant##*_ctx}
     serve_env "$VENVS/vllm"
     SERVER_MODULE=vllm.entrypoints.openai.api_server start_server "$variant" "$port" --model "$MODEL" \
         --served-model-name gemma --language-model-only --max-num-seqs "$MAX_NUM_SEQS" --max-model-len "$MAX_MODEL_LEN" \
@@ -85,6 +87,9 @@ vllm_spec() {
         vllm_nosd) ;;
         vllm_mtp5) echo "{\"method\":\"mtp\",\"model\":\"$MTP_DRAFTER\",\"num_speculative_tokens\":5}" ;;
         vllm_dflash7) echo "{\"method\":\"dflash\",\"model\":\"$DFLASH_DRAFTER\",\"num_speculative_tokens\":7}" ;;
+        vllm_mtp5_av) vllm_spec vllm_mtp5 | sed 's/}$/,"enable_adaptive_verification":true}/' ;;
+        vllm_dflash7_av) vllm_spec vllm_dflash7 | sed 's/}$/,"enable_adaptive_verification":true}/' ;;
+        *_av_ctx*) vllm_spec "${1%_ctx*}" ;;  # AV with a cost table profiled at that context length
         *) echo "unknown variant $1" >&2; return 1 ;;
     esac
 }

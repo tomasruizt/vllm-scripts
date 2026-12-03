@@ -24,6 +24,10 @@ STYLES = {
     "vllm_nosd": ("vLLM, no SD", "#64748b", "o"),
     "vllm_mtp5": ("vLLM, MTP K=5", "#d97706", "D"),
     "vllm_dflash7": ("vLLM, DFlash K=7", "#7c3aed", "^"),
+    "vllm_mtp5_av": ("vLLM, MTP K=5 + AV", "#b91c1c", "P"),
+    "vllm_dflash7_av": ("vLLM, DFlash K=7 + AV", "#db2777", "X"),
+    "vllm_mtp5_av_ctx1536": ("vLLM, MTP K=5 + AV (profile ctx 1536)", "#7f1d1d", "*"),
+    "vllm_dflash7_av_ctx1536": ("vLLM, DFlash K=7 + AV (profile ctx 1536)", "#9d174d", "h"),
     "sglang_nosd": ("SGLang, no SD", "#0891b2", "s"),
     "sglang_mtp5": ("SGLang, MTP K=5", "#16a34a", "v"),
 }

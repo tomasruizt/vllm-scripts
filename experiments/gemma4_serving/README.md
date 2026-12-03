@@ -80,3 +80,22 @@ make pod-launch RUN_ID=<id> GPUS="0 1" EXTRA_ENV="VLLM_BLOCK_SIZE=32 SGLANG_MAX_
 make pod-fetch-results summarize RUN_ID=<id> GPU=B200
 python plot.py results/<h100 run> results/<b200 run> --output plots/<name>
 ```
+
+## Adaptive Verification
+
+We compared adaptive verification (AV, `"enable_adaptive_verification": true` in the speculative config, default settings) against fixed K for vLLM 0.34.0 MTP K=5 and DFlash K=7 on H100 only. All 4 variants ran interleaved on the same 4 GPUs (Latin square), so each point is the mean of 4 runs, one per GPU. AV ran with FLASH_ATTN like fixed K, and CUDA graphs covered `max_num_seqs × (K+1)` tokens. With default settings, AV is slower than fixed K at every concurrency up to c32:
+
+| c | MTP K=5 tok/s | + AV | AV gain | DFlash K=7 tok/s | + AV | AV gain |
+|---|---|---|---|---|---|---|
+| 1 | 163 | 153 | -6.3% | 149 | 140 | -6.4% |
+| 4 | 561 | 526 | -6.4% | 509 | 484 | -4.9% |
+| 8 | 962 | 844 | -12.2% | 879 | 776 | -11.7% |
+| 16 | 1431 | 1334 | -6.8% | 1373 | 1246 | -9.3% |
+| 32 | 1817 | 1670 | -8.1% | 1662 | 1589 | -4.4% |
+| 64 | 1754 | 1763 | +0.5% | 1600 | 1543 | -3.5% |
+
+- Reliability: the loss is consistent, AV is slower on every one of the 4 GPUs at c1 to c32 (per-GPU paired gains range from -2.9% to -13.8%). Run-to-run spread is below 3% per point, and no cell had errors, cold starts, host contention or throttled clocks. c64 is not a clean comparison: H100 KV memory caps both variants at about 32 to 42 running requests with preemptions, so the throughput there reflects KV capacity, not verification cost.
+- AV lowers the acceptance length even at c1 (MTP 2.92 to 2.80), where it should verify the full draft. At c32 it trims MTP's AL from 3.07 to 2.42, saving about 14% of step time but losing 21% of accepted tokens per step.
+- Likely cause, not verified: AV prices verify tokens from dummy steps profiled at `VLLM_ADAPTIVE_VERIFICATION_PROFILE_CONTEXT_LEN=8192` tokens of context per request, while this workload averages about 1.4k (1,162 input, 485 output). The overpriced tokens make AV verify too few drafts. An earlier measurement on Gemma4-31B-it with DFlash2 on H200 ([speculators#1365](https://github.com/vllm-project/speculators/pull/1365)) saw +3.8% at c128 from profiling at 400 tokens instead of 8,192.
+- This contradicts the earlier Gemma4-31B-it AV notes on H200 (BF16, HumanEval, DFlash and DFlash2 at K=7, AL about 5.6), where AV tied fixed K at low concurrency and won by 4 to 10% from c32. Differences that may explain it: our lower AL (about 3), FP8 weights, the SPEED-Bench prompt mix, and Hopper attention (FLASH_ATTN instead of TRITON_ATTN).
+- Not measured: AV on B200, and AV with a workload-matched profiling context. Both runs are prepared (`VARIANTS="vllm_mtp5 vllm_mtp5_av vllm_mtp5_av_ctx1536 ..."`, the `_ctx<N>` suffix sets the profiling context) but were stopped before producing results.
