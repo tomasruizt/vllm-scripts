@@ -189,7 +189,7 @@ def aggregate(rows: list[dict]) -> list[dict]:
 
 def draw(rows: list[dict], output: Path, *, series: list[tuple[str, str, str, str]] | None = None,
          title: str | None = None, figsize: tuple[float, float] = (10.5, 4.5), draft_tokens: int = 7,
-         median_markers: bool = False, svg: bool = False) -> None:
+         median_markers: bool = False, svg: bool = False, linestyles: dict[str, str] | None = None) -> None:
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11, "svg.fonttype": "none"})
     fig, ax = plt.subplots(figsize=figsize, layout="constrained")
     valid = measured(rows)
@@ -200,7 +200,7 @@ def draw(rows: list[dict], output: Path, *, series: list[tuple[str, str, str, st
         scatter_series(ax, runs, "interactivity", "throughput", color=color, marker=marker, alpha=0.4, s=42)
         grouped = aggregate_concurrency(runs, ["interactivity", "throughput"]) if series else [r for r in medians if r["mode"] == mode]
         plot_series(ax, grouped, "interactivity", "throughput", color=color, marker=marker if median_markers else "",
-                    linewidth=2, label=label)
+                    linewidth=2, linestyle=(linestyles or {}).get(mode, "-"), label=label)
         if series:
             for row in grouped:
                 ax.annotate(f"c{row['concurrency']}", (row["interactivity"], row["throughput"]),
