@@ -7,8 +7,8 @@
 * Use the python env in ~/.venv/bin/python. Use `uv` to install python 3.12.
 * When creating PRs that are meant only for reviewing changes between two commits, don't mention the PRs or issues, because they become polluted with these references.
 * structure code top-down. i.e. top in the file is high-level code/policy, while below is lower-level code that is used by the higher-level code.
-* to use GPUs, reserve them over canhazgpu (https://github.com/russellb/canhazgpu).
-* The available GPU machines and clusters (hosts, GPU models, how to get a GPU, envs) are documented in `~/code/priv-knowledge-base/clusters.md`. Check it before concluding that some hardware is not available. It is a how-to, not a work log: only record long-term knowledge there (how to connect, get GPUs, storage, lasting gotchas), by editing the section of the host it applies to and following the editing rules at the top of the file. Don't append dated incident notes.
+* to use GPUs, reserve them over canhazgpu (https://github.com/russellb/canhazgpu), or use the pirate / pirate2 clusters. `~/.agents/skills/find-gpu/find_gpu.sh` lists free GPUs on both.
+* The available GPU machines and clusters (hosts, GPU models, how to get a GPU, envs) are documented in `~/code/priv-knowledge-base/clusters.md`. Check it before concluding that some hardware is not available. It is a how-to, not a work log: only record long-term knowledge there (how to connect, get GPUs, storage, lasting gotchas), by editing the section of the host it applies to and following the editing rules at the top of the file. Don't append dated incident notes. Infra docs are in `~/code/nm-alchemy`.
 * When creating Jira tickets, fill the fields listed in `~/code/priv-knowledge-base/jira.md`, otherwise the ticket does not show up on my board.
 * Before stating spec-decode facts (K, block_size, AV, ReplaySSM, RecoverSSM), check `vllm-scripts/rh-setup/spec-decode-glossary.md`.
 * when writing md files, dont break lines unless there is a good reason, since e.g. on Github your lines will be wrapped. Let the IDE / website take care of rendering, so you don't have to. I suggest only breaking lines after a dot, or similar.
