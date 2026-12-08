@@ -1,7 +1,7 @@
 REMOTE ?= RH-nm-frk-h100-01-preserve
 RUN_ID ?= run1
 # The commit of vllm-project/vllm#71087 (branch tomasruizt:resolved-config-log) to test.
-VLLM_COMMIT ?= d0eb013ae5
+VLLM_COMMIT ?= 1e05d0f646
 REMOTE_ROOT = experiments/resolved_config_log
 REMOTE_VLLM = code/vllm-resolved-config-log
 # Local checkout of the PR branch. Its uncommitted changes are applied on top of VLLM_COMMIT.

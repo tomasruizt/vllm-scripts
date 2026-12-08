@@ -10,7 +10,7 @@ Each config adds something that no other config covers. All are served with `--g
 
 | Config | Model and arguments | Why |
 |---|---|---|
-| `c01_fp8` | `Qwen/Qwen3-32B-FP8` | A quantized checkpoint of a real, large model. The linear backends must name an FP8 kernel instead of `unquantized`. |
+| `c01_fp8` | `Qwen/Qwen3-32B-FP8` | A quantized checkpoint of a real, large model. |
 | `c02_eagle3` | `Qwen/Qwen3-32B-FP8` with the draft `RedHatAI/Qwen3-32B-speculator.eagle3` | A draft model from a separate checkpoint, in the speculators format. The method is not passed, so it must be resolved from the checkpoint (vLLM requires K for this speculator). This is the draft vs target case that motivated the feature (e.g. the RoPE base of vllm#61231). |
 | `c03_dspark` | `Qwen/Qwen3-4B` with the draft `RedHatAI/Qwen3-4B-speculator.dspark` | A second speculator family with a different K convention. |
 | `c04_ngram` | `Qwen/Qwen3-0.6B` with ngram speculation | Speculative decoding without a draft model. The line must not invent a draft. |
@@ -28,7 +28,7 @@ Each config adds something that no other config covers. All are served with `--g
 
 ## Expectations
 
-`expectations.tsv` holds one expectation per line as a `jq` expression over the logged JSON. It was written on 2026-12-01 before the first run. `check.sh` adds four checks on the whole server log: exactly one line, the server started, no warning from the new code, and the backends equal the `Backends selected` table of the same log.
+`expectations.tsv` holds one expectation per line as a `jq` expression over the logged JSON. The current version was written on 2026-12-08 before running, for the line that logs a fixed list of settings. The expectations of the earlier generic version are in git history. `check.sh` adds four checks on the whole server log: exactly one line, the server started, no warning from the new code, and strict JSON (no `Infinity` or `NaN`).
 
 ## How to run
 
@@ -37,7 +37,7 @@ make run RUN_ID=run1        # syncs, then starts all configs on the GPU host (as
 make wait RUN_ID=run1       # blocks until the run is done
 make fetch-results RUN_ID=run1
 make check RUN_ID=run1      # writes results/run1/comparison.md
-make sweep RUN_ID=sweep1    # config-only sweep, results in results/sweep1/sweep.jsonl
+make sweep RUN_ID=sweep1    # config-only sweep of the earlier generic version, see FINDINGS.md
 ```
 
 Use a new `RUN_ID` for every attempt. Server logs are kept in `results/<RUN_ID>/` (git-ignored) and on the host under `~/experiments/resolved_config_log/results/`.
