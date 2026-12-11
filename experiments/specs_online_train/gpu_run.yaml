@@ -1,0 +1,40 @@
+# GPU pod for one run (`make runN POD=<box>`): runs runN.sh from the box's volume and exits, which releases the GPUs.
+# The volume is node-local, so the pod is pinned to the box's node. Placeholders are filled by the Makefile.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: __NAME__
+  labels: {app: specs-run}
+  annotations: {openshift.io/required-scc: restricted-v2}
+spec:
+  nodeSelector: {kubernetes.io/hostname: __NODE__}
+  restartPolicy: Never
+  activeDeadlineSeconds: __DEADLINE__
+  containers:
+  - name: main
+    image: __IMAGE__
+    command: [bash, -c, "cd ~/__REMOTE__ && mkdir -p __DIR__ && __ENV__ bash __SCRIPT__ __DIR__ > __DIR__/run.log 2>&1"]
+    workingDir: /data
+    env:
+    - {name: HOME, value: /data/home}
+    - {name: CUDA_VISIBLE_DEVICES, value: "__CVD__"}
+    # The image points these at /cache, which only some setups mount (same as find-gpu's devpod.sh).
+    - {name: XDG_CACHE_HOME, value: /data/home/.cache}
+    - {name: UV_CACHE_DIR, value: /data/uv-cache}
+    - {name: VLLM_CACHE_ROOT, value: /data/vllm-cache}
+    - {name: FLASHINFER_CACHE_DIR, value: /data/flashinfer-cache}
+    - {name: CCACHE_DIR, value: /data/ccache}
+    resources:
+      requests: {nvidia.com/gpu: "__GPUS__", cpu: "__CPU__", memory: __MEM__}
+      limits: {nvidia.com/gpu: "__GPUS__", cpu: "__CPU__", memory: __MEM__}
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities: {drop: [ALL]}
+      runAsNonRoot: true
+      seccompProfile: {type: RuntimeDefault}
+    volumeMounts:
+    - {name: data, mountPath: /data}
+    - {name: dshm, mountPath: /dev/shm}
+  volumes:
+  - {name: data, persistentVolumeClaim: {claimName: __PVC__}}
+  - {name: dshm, emptyDir: {medium: Memory, sizeLimit: __SHM__}}
