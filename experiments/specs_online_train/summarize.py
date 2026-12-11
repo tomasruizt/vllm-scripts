@@ -11,7 +11,7 @@ def main(results: Path) -> None:
     # Each run dir is found by the file its parser needs. Sweeps (runs 4, 5, 7) nest one producer run per variant.
     parsers = {"run*/points.csv": producer_rows, "run*/*/points.csv": producer_rows,
                "run2-*/bench.json": trainer_rows, "run[36]-*/train_metrics.jsonl": e2e_rows,
-               "run14-v2/*/train_metrics.jsonl": e2e_rows, "run16-v2/*/train_metrics.jsonl": e2e_rows, "run19-*/*/train_metrics.jsonl": e2e_rows}
+               "run14-v2/*/train_metrics.jsonl": e2e_rows, "run16-v2/*/train_metrics.jsonl": e2e_rows, "run19-*/*/train_metrics.jsonl": e2e_rows, "run20-*/*/train_metrics.jsonl": e2e_rows, "run21-*/*/train_metrics.jsonl": e2e_rows, "run24-*/*/train_metrics.jsonl": e2e_rows, "run26-*/*/train_metrics.jsonl": e2e_rows, "run27-*/*/train_metrics.jsonl": e2e_rows}
     rows = [row for pattern, parse in parsers.items() for f in sorted(results.glob(pattern)) for row in try_parse(parse, f.parent)]
     df = pd.DataFrame(rows)
     df.to_parquet(results / "metrics.parquet")
