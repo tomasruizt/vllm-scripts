@@ -1,7 +1,7 @@
 # SoloSpec-style carry on DFlash (Qwen3-4B, b16)
 
 Does a DFlash drafter trained from scratch with the verifier's top-k carry (SoloSpec) reach a higher acceptance length than the same drafter trained without it?
-Results and discussion: the speculators research note `docs/research/method-implementations/dflash-solospec-carry-from-scratch-tomasruizt.md`.
+Results and discussion: the speculators research note [dflash-solospec-carry-from-scratch-tomasruizt.md](https://github.com/tomasruizt/speculators/blob/docs/dflash-carry-note/docs/research/method-implementations/dflash-solospec-carry-from-scratch-tomasruizt.md).
 
 ## Code
 

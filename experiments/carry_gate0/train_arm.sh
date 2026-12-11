@@ -44,7 +44,7 @@ export HS_CONNECTORS_BRANCH_PREFILL=1
 mkdir -p "$OUT"
 
 CUDA_VISIBLE_DEVICES=$GPU_SERVE $VLLM_PY $SPEC/scripts/launch_vllm.py $MODEL \
-    --hidden-states-path /tmp/carry_hs_$ARM --target-layer-ids $LAYERS --include-last-layer \
+    --hidden-states-path /tmp/carry_hs_$ARM --target-layer-ids $LAYERS --include-last-layer --provenance-dir "$OUT" \
     -- --port $PORT --block-size 16 --max-model-len 4096 --disable-uvicorn-access-log --data-parallel-size $NSERVE \
     "${SERVE_ARGS[@]}" > "$OUT/serve.log" 2>&1 &
 SERVER=$!
