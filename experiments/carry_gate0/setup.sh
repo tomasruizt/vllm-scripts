@@ -7,7 +7,7 @@ START=$(date +%s)
 log() { echo "elapsed_time=$(( $(date +%s) - START )) $*"; }
 VLLM_COMMIT=be5189c2bbf72146af8dff23f296a0884d1b2cb9  # tomasruizt/vllm carry-gate0
 VLLM_BASE=a43016526df7be761f82ed02cb6a0cfaf0d52264    # vLLM main on 2026-12-06
-SPEC_COMMIT=1cfb8bc94f5cf3a42f741f56fc3222110683928e  # tomasruizt/speculators carry-dflash
+SPEC_COMMIT=8275d70ada8f09683760dd41a68a882339eb05e1  # tomasruizt/speculators carry-dflash (reported runs: 1cfb8bc9, before the duplicate-slot fix)
 export CUDA_HOME=${CUDA_HOME:-/usr/local/cuda-13.0}
 EXP=$PWD
 
