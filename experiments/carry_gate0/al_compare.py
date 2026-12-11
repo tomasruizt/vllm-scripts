@@ -5,10 +5,12 @@ A carry_log row is a request's draft step: the first row of a request follows
 prefill, every later row follows a verification of 15 drafts. The first draft after
 prefill (row 2) counts in "all" only: no verification precedes it."""
 
+import json
 import sys
 
 import duckdb
 import numpy as np
+import pandas as pd
 
 K = 15
 BOOT = 2000
@@ -24,13 +26,13 @@ def main(run_dirs: list[str]) -> None:
 
 def per_request(run_dir: str):
     """Accepted drafts and rounds per request, by the previous round's outcome."""
+    log = last_execution(f"{run_dir}/carry_log.jsonl")  # noqa: F841 (read by duckdb)
     q = f"""
     with rows as (
       select split_part(req_id, '-', 1) as req_id, num_rejected,
         row_number() over (partition by split_part(req_id, '-', 1) order by pending_pos) as i,
         lag(num_rejected) over (partition by split_part(req_id, '-', 1) order by pending_pos) as prev
-      from read_json_auto('{run_dir}/carry_log.jsonl')
-      where req_id not like '_warmup%'
+      from log
     )
     select req_id,
       sum({K} - num_rejected) as acc, count(*) as rounds,
@@ -41,6 +43,17 @@ def per_request(run_dir: str):
     from rows where i > 1 group by req_id order by req_id
     """
     return duckdb.sql(q).df().set_index("req_id").fillna(0)
+
+
+def last_execution(path: str) -> pd.DataFrame:
+    """Rows of real requests from the last execution in the log. The logger appends,
+    and each execution starts with engine warmup requests (ids starting with '_')."""
+    rows = [json.loads(line) for line in open(path)]
+    warmup = [r["req_id"].startswith("_") for r in rows]
+    starts = [i for i, w in enumerate(warmup) if w and (i == 0 or not warmup[i - 1])]
+    last = rows[starts[-1] if starts else 0 :]
+    cols = ["req_id", "pending_pos", "num_rejected"]
+    return pd.DataFrame([{c: r[c] for c in cols} for r in last if not r["req_id"].startswith("_")])
 
 
 def summarize(run, base) -> str:

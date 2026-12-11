@@ -16,7 +16,10 @@ def main() -> None:
     args = parse_args()
     start = time.time()
     os.makedirs(args.out_dir, exist_ok=True)
-    os.environ["VLLM_CARRY_LOG"] = os.path.join(args.out_dir, "carry_log.jsonl")
+    carry_log = os.path.join(args.out_dir, "carry_log.jsonl")
+    if os.path.exists(carry_log):  # the logger appends: a rerun must not mix executions
+        os.remove(carry_log)
+    os.environ["VLLM_CARRY_LOG"] = carry_log
     prompts = load_prompts(args.num_per_dataset)
     llm = make_llm(args)
     print(f"elapsed_time={time.time() - start:.0f} (engine up)", flush=True)
