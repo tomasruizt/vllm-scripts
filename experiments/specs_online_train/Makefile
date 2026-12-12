@@ -10,19 +10,19 @@ KCTX ?= pirate
 REMOTE := code/vllm-scripts/experiments/specs_online_train
 RUNS := benchmarks/specs_online_train
 RUN_ID ?= $(shell date +%Y%m%d-%H%M)
-NGPUS = $(if $(filter run27,$@),8,$(if $(filter run24,$@),5,$(if $(filter run14 run16 run19 run21 run26,$@),4,$(if $(filter run3 run5 run8 run9 run10 run22,$@),2,1))))
-RUN_SCRIPTS := run1 run2 run3 run4 run5 run6 run7 run8 run9 run10 run11 run12 run13 run14 run15 run16 run17 run18 run19 run20 run21 run22 run23 run24 run25 run26 run27
+NGPUS = $(if $(filter run27,$@),8,$(if $(filter run24,$@),5,$(if $(filter run14 run16 run19 run21 run26 run28 run29,$@),4,$(if $(filter run3 run5 run8 run9 run10 run22,$@),2,1))))
+RUN_SCRIPTS := run1 run2 run3 run4 run5 run6 run7 run8 run9 run10 run11 run12 run13 run14 run15 run16 run17 run18 run19 run20 run21 run22 run23 run24 run25 run26 run27 run28 run29
 
 ifeq ($(POD),)
 RSH = ssh $(HOST)
-SYNC = rsync -a --exclude results --exclude plots --exclude report ./ $(HOST):$(REMOTE)/
+SYNC = rsync -a --exclude results --exclude plots --exclude report ./ $(HOST):$(REMOTE)/ && rsync -a ../../benchmarking/host_load.sh $(HOST):code/vllm-scripts/benchmarking/
 FETCH = rsync -a --exclude '*.safetensors' --exclude ckpt $(HOST):$(RUNS)/ results/
-RUN_CMD = $(RSH) 'cd ~ && D=~/$(RUNS)/$@-$(RUN_ID); test ! -e $$D && mkdir -p $$D && cd $(REMOTE) && setsid -f chg run --gpus $(NGPUS) --timeout $(if $(filter run19,$@),90m,60m) --note specs-$@ -- env $(EXTRA_ENV) bash $@.sh $$D > $$D/run.log 2>&1 < /dev/null; echo $$D'
+RUN_CMD = $(RSH) 'cd ~ && D=~/$(RUNS)/$@-$(RUN_ID); test ! -e $$D && mkdir -p $$D && cd $(REMOTE) && setsid -f chg run $(or $(CHG_GPUS),--gpus $(NGPUS)) --timeout $(if $(filter run19 run29,$@),90m,60m) --note specs-$@ -- env $(EXTRA_ENV) bash $@.sh $$D > $$D/run.log 2>&1 < /dev/null; echo $$D'
 else
 K := kubectl --context $(KCTX)
 # Only the tar pipe forwards stdin (-i): with it, kubectl exec stays attached to detached jobs.
 RSH = $(K) exec $(POD) -- bash -c
-SYNC = COPYFILE_DISABLE=1 tar --no-xattrs -cf - --exclude results --exclude plots --exclude report . | $(K) exec -i $(POD) -- bash -c 'mkdir -p ~/$(REMOTE) && tar xf - -C ~/$(REMOTE)'
+SYNC = COPYFILE_DISABLE=1 tar --no-xattrs -cf - --exclude results --exclude plots --exclude report . -C ../../benchmarking host_load.sh | $(K) exec -i $(POD) -- bash -c 'mkdir -p ~/$(REMOTE) ~/code/vllm-scripts/benchmarking && tar xf - -C ~/$(REMOTE) && mv ~/$(REMOTE)/host_load.sh ~/code/vllm-scripts/benchmarking/'
 FETCH = $(RSH) 'tar cf - -C ~/$(RUNS) --exclude "*.safetensors" --exclude ckpt .' | tar xf - -C results
 NODE ?= $(shell $(K) get pod $(POD) -o jsonpath='{.spec.nodeName}')
 IMAGE = $(shell $(K) get pod $(POD) -o jsonpath='{.spec.containers[0].image}')

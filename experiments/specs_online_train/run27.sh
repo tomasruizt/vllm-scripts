@@ -12,6 +12,7 @@ FP8=RedHatAI/Qwen3-8B-FP8-dynamic
 BRANCH=$ROOT/slots-branch
 HS_DIR=$HS_ROOT/run27
 read -r -a GPUS <<< "${CUDA_VISIBLE_DEVICES//,/ }"
+start_gpu_monitor "$D/gpu.csv"
 echo "name,t_start,t_end" > "$D/runs.csv"
 
 serve() {  # serve <prov_dir> <num_gpus>: the FP8 target on DP=<num_gpus> under the BF16 name, on the first GPUs
@@ -50,6 +51,8 @@ split_run() {  # split_run <name> <vllm_gpus> <trainer_ranks> <loader_slots>
 }
 
 split_run main-4v4t 4 4 0
+split_run pr-4v4t 4 4 "$PR_SLOTS"
+split_run main-5v3t 5 3 0
 split_run pr-5v3t 5 3 "$PR_SLOTS"
 split_run pr-6v2t 6 2 "$PR_SLOTS"
 log_elapsed SWEEP_DONE

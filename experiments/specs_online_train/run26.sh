@@ -60,10 +60,12 @@ mooncake_run() {  # mooncake_run <name> <trainer args...>: fresh master and serv
   local master=$!
   serve "$D/$1/vllm" "${MC_ARGS[*]} --mooncake-global-segment-gib 32"
   train "$@" --data-path "$DATA" "${MC_ARGS[@]}" --epochs 1 --max-steps 60
+  log_elapsed "$1 pids.peak=$(cat /sys/fs/cgroup/pids.peak 2>/dev/null)"  # pods cap threads at 4096
   restart
   kill -TERM -- "-$master" 2>/dev/null || true
 }
 
+if [ -z "${MC_ONLY:-}" ]; then  # MC_ONLY=1 runs only the Mooncake part
 serve "$D/vllm-file"
 log_elapsed "server up"
 file_run file-main-r1 --loader-slots 0
@@ -71,6 +73,7 @@ file_run file-pr-r2 --loader-slots "$PR_SLOTS"
 file_run file-main-r3 --loader-slots 0
 file_run file-pr-r4 --loader-slots "$PR_SLOTS"
 restart
+fi
 mooncake_run mc-main-r1 --loader-slots 0
 mooncake_run mc-pr-r2 --loader-slots "$PR_SLOTS"
 mooncake_run mc-main-r3 --loader-slots 0

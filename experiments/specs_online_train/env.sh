@@ -1,6 +1,7 @@
 # Shared paths and recipe for the vLLM + Speculators online-training measurements (sourced by all scripts).
 export ROOT=$HOME/code/specs-online-train            # speculators clone, venvs, prepared data
 export SPEC_DIR=$ROOT/speculators
+export LD_LIBRARY_PATH=$ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}  # libnuma for Mooncake on images without it
 export SPEC_REV=40b77049                             # speculators main on 2026-12-08
 export VLLM_PY=$ROOT/vllm-venv/bin/python
 export SPEC_PY=$ROOT/spec-venv/bin/python
@@ -58,11 +59,13 @@ stop_server() {  # TERM the server's process group, KILL it after 60 s
   SERVER_PID=
 }
 
-start_gpu_monitor() {  # start_gpu_monitor <csv>: sets GPU_MON
-  nvidia-smi --query-gpu=timestamp,index,utilization.gpu,power.draw,clocks.sm,memory.used --format=csv -lms 1000 \
-    -i "$CUDA_VISIBLE_DEVICES" > "$1" &
+start_gpu_monitor() {  # start_gpu_monitor <csv>: GPU telemetry, plus host CPU load in host_load.txt next to it
+  nvidia-smi --query-gpu=timestamp,index,utilization.gpu,power.draw,clocks.sm,memory.used,temperature.gpu,clocks_event_reasons.active \
+    --format=csv -lms 1000 -i "$CUDA_VISIBLE_DEVICES" > "$1" &
   GPU_MON=$!
+  bash "$HOME/code/vllm-scripts/benchmarking/host_load.sh" "$(dirname "$1")/host_load.txt" 5 &
+  HOST_MON=$!
 }
 
-cleanup() { stop_server; kill ${GPU_MON:-} ${SCRAPER:-} 2>/dev/null || true; }
+cleanup() { stop_server; kill ${GPU_MON:-} ${HOST_MON:-} ${SCRAPER:-} 2>/dev/null || true; }
 trap cleanup EXIT
