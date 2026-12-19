@@ -30,6 +30,7 @@ SERVER_PID=$!
 # Wait for server to be ready
 echo "Waiting for server to be ready..."
 until curl -s http://localhost:8000/health > /dev/null 2>&1; do
+    kill -0 "$SERVER_PID" 2>/dev/null || { echo "Server exited during startup." >&2; exit 1; }
     sleep 2
 done
 echo "Server is ready."

@@ -47,7 +47,7 @@ start_server() {
         --no-enable-prefix-caching --disable-uvicorn-access-log --host 127.0.0.1 --port "$port" \
         --speculative-config "$spec" --profiler-config '{"profiler":"cuda"}' > server.log 2>&1 &
     server_pid=$!
-    timeout 900 bash -c "until curl -sf --max-time 1 http://127.0.0.1:$port/health >/dev/null; do sleep 2; done"
+    timeout 900 bash -c "until curl -sf --max-time 1 http://127.0.0.1:$port/health >/dev/null; do kill -0 $server_pid || exit 1; sleep 2; done"
 }
 
 wait_running() {  # block until the server runs at least $2 requests

@@ -36,8 +36,8 @@ TRAIN_RECIPE=(--verifier-name-or-path "$MODEL" --speculator-type dflash2 --block
 
 log_elapsed() { echo "elapsed_time=$((SECONDS))s $*"; }
 
-wait_health() {  # wait_health <port> <timeout_s>
-  timeout "$2" bash -c "until curl -sf localhost:$1/health >/dev/null; do sleep 5; done"
+wait_health() {  # wait_health <port> <timeout_s>: fails early if SERVER_PID exits
+  timeout "$2" bash -c "until curl -sf localhost:$1/health >/dev/null; do kill -0 ${SERVER_PID:-\$\$} || exit 1; sleep 5; done"
 }
 
 start_group() {  # start_group <log> <cmd...>: run a command in its own process group, sets SERVER_PID
@@ -65,7 +65,12 @@ start_gpu_monitor() {  # start_gpu_monitor <csv>: GPU telemetry, plus host CPU l
   GPU_MON=$!
   bash "$HOME/code/vllm-scripts/benchmarking/host_load.sh" "$(dirname "$1")/host_load.txt" 5 &
   HOST_MON=$!
+  # Memory every 5 s: the cgroup's bytes in use (pods have a limit) and /dev/shm used in KB.
+  while sleep 5; do
+    echo "$(date -u +%FT%TZ) $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo -) $(df --output=used /dev/shm | tail -1)"
+  done > "$(dirname "$1")/mem.txt" &
+  MEM_MON=$!
 }
 
-cleanup() { stop_server; kill ${GPU_MON:-} ${HOST_MON:-} ${SCRAPER:-} 2>/dev/null || true; }
+cleanup() { stop_server; kill ${GPU_MON:-} ${HOST_MON:-} ${MEM_MON:-} ${SCRAPER:-} 2>/dev/null || true; }
 trap cleanup EXIT

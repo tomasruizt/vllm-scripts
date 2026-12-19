@@ -57,7 +57,8 @@ run_workload() {  # <dataset> <concurrency>
 inner() {
   "${SERVE[@]}" > server.log 2>&1 &
   local pid=$!
-  timeout 1800 bash -c "until curl -sf http://127.0.0.1:$PORT/health >/dev/null; do sleep 5; done"
+  timeout 1800 bash -c "until curl -sf http://127.0.0.1:$PORT/health >/dev/null; do kill -0 $pid || exit 1; sleep 5; done" \
+    || { tail -n 20 server.log; kill $pid 2>/dev/null; return 1; }
   for ds in $DATASETS; do for c in $CONCURRENCIES; do run_workload "$ds" "$c"; done; done
   kill $pid; wait $pid || true
 }

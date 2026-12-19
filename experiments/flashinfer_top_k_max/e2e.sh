@@ -1,32 +1,23 @@
 #!/bin/bash
 # E2E TPOT of vLLM main vs. the top_k_max change, interleaved on one GPU.
-# Both trees share one venv: PYTHONPATH selects the vLLM source tree.
 set -u
-start=$(date +%s)
-MODEL=RedHatAI/Qwen3-8B-FP8-dynamic
-PORT=8123
-VENV=~/code/vllm-topk-max/.venv
-declare -A TREE=([main]=~/code/vllm-topk-main [top_k_max]=~/code/vllm-topk-max)
+source "$(dirname "$0")/common.sh"
 declare -A PROMPTS=([1]=12 [16]=160 [64]=512 [256]=1024)
-export CUDA_HOME=/usr/local/cuda-13.0 PATH=$VENV/bin:$PATH
-mkdir -p results logs
 
 main() {
+  start_monitors logs
   for rep in 0 1; do
     for variant in main top_k_max; do run_variant "$variant" "$rep"; done
   done
-  echo "elapsed_time=$(( $(date +%s) - start ))s"
+  stop_monitors
+  echo "elapsed_time=${SECONDS}s"
 }
 
 run_variant() {
   local variant=$1 rep=$2
-  PYTHONPATH=${TREE[$variant]} vllm serve $MODEL --port $PORT \
-    --max-model-len 4096 --no-enable-prefix-caching --disable-uvicorn-access-log \
-    > "logs/serve_${variant}_${rep}.log" 2>&1 &
-  local pid=$!
-  timeout 900 bash -c "until curl -sf localhost:$PORT/health; do sleep 5; done" || return
+  serve_variant "$variant" "logs/serve_${variant}_${rep}" || return
   for c in 1 16 64 256; do bench "$variant" "$rep" "$c"; done
-  kill "$pid"; wait "$pid"
+  stop_server
 }
 
 bench() {
