@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from benchmarking.aiperf import gates, read_artifacts, server_stat, server_total, steady_window, tokens_in_window
+from benchmarking.aiperf import Artifacts, cell_metrics, gates, read_artifacts, server_stat, server_total, steady_window, tokens_in_window
 
 
 class AIPerfTests(unittest.TestCase):
@@ -69,6 +69,18 @@ class AIPerfTests(unittest.TestCase):
             self.assertEqual(artifacts.server, {"metrics": {"whole_cell": 100}})
             self.assertEqual(len(artifacts.requests), 2)
             self.assertEqual(len(artifacts.completed), 1)
+
+    def test_cell_metrics_feed_the_gates(self) -> None:
+        def series(**stats: float) -> dict:
+            return {"series": [{"stats": stats}]}
+        server = {"metrics": {"vllm:num_preemptions": series(total=0), "vllm:num_requests_running": series(p50=1),
+                              "vllm:num_requests_waiting": series(p50=0)}}
+        cancelled = request(4) | {"metadata": request(4)["metadata"] | {"was_cancelled": True}, "metrics": {}}
+        artifacts = Artifacts({"request_error_rate": {"avg": 0.0}}, server, [request(0), request(2), cancelled])
+        row = cell_metrics(artifacts, 1)
+        self.assertEqual((row["requests"], row["cancelled"], row["requests_target"]), (2, 1, None))
+        self.assertEqual(row["throughput"], steady_window(artifacts.completed, 1)["throughput"])
+        self.assertEqual(gates(row)["failed_gates"], "all_completed,window_ge_5s")
 
 
 def request(start_s: int) -> dict:

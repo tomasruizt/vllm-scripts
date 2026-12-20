@@ -38,6 +38,21 @@ def read_artifacts(path: Path, *, phase_name: str | None = None) -> Artifacts:
     return Artifacts(summary, server, requests)
 
 
+def cell_metrics(artifacts: Artifacts, concurrency: int) -> dict:
+    """Row fields of a duration-bounded closed-loop cell: the whole-cell inputs of `gates()` and the steady window."""
+    summary = artifacts.summary
+    metrics = artifacts.server["metrics"]
+    return dict(concurrency=concurrency, requests=len(artifacts.completed), requests_target=None,
+                cancelled=sum(r["metadata"].get("was_cancelled", False) for r in artifacts.requests),
+                error_rate=summary.get("request_error_rate", {}).get("avg"),
+                preemptions=server_total(metrics, "vllm:num_preemptions"),
+                server_running_p50=server_stat(metrics, "vllm:num_requests_running", "p50"),
+                server_waiting_p50=server_stat(metrics, "vllm:num_requests_waiting", "p50"),
+                mean_input_tokens=summary.get("input_sequence_length", {}).get("avg"),
+                mean_output_tokens=summary.get("output_sequence_length", {}).get("avg"),
+                **steady_window(artifacts.completed, concurrency))
+
+
 def steady_window(requests: list[dict], concurrency: int) -> dict:
     """Metrics while the client holds `concurrency` requests in flight.
 

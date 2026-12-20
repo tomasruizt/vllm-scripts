@@ -11,7 +11,12 @@ Use this layer before adding experiment-specific copies. Run scripts from a chec
 | Server counter totals and gauge statistics | `benchmarking.aiperf.server_total()`, `server_stat()` |
 | Completion, error, preemption, saturation and queueing gates | `benchmarking.aiperf.gates(row, min_window_s=5, saturation_ratio=0.9)` |
 | Host CPU load sampler and per-cell peak (rejects cells under CPU contention) | `benchmarking/host_load.sh`, `benchmarking.host_load.peak_load()`, `gates(..., max_host_load=...)` |
-| vLLM server lifecycle and AIPerf cells in a bash runner: per-variant source tree on `PYTHONPATH`, free port per server, health wait, CUDA graph capture check, alternating cell order, monitors | `benchmarking/serve.sh` (sourced, see its header; `experiments/qwen38_mtp_av/run.sh` uses it) |
+| Start a serving experiment | copy `experiments/_template/` (A/B runner, AIPerf config, summarizer, Makefile) |
+| vLLM server lifecycle and AIPerf cells in a bash runner: per-variant source tree on `PYTHONPATH`, free port per server, fail-fast health wait, CUDA graph capture check, alternating cell order (`cells`) and ABBA arm order (`sessions`), monitors | `benchmarking/serve.sh` (sourced, see its header and `experiments/_template/run.sh`) |
+| Serve several vLLM commits with one built venv | `prepare_tree BUILT COMMIT` in `benchmarking/serve.sh` (refuses when compiled sources differ) |
+| Remote jobs on chg hosts: deploy into a fresh run directory with `benchmarking/`, launch detached under `chg run`, wait, status, stop, fetch | `include ../../benchmarking/remote.mk` in the experiment Makefile, host side `benchmarking/job.sh` |
+| Row fields of a duration-bounded AIPerf cell (gate inputs plus steady window) | `benchmarking.aiperf.cell_metrics(artifacts, concurrency)` |
+| Reject hand-written server lifecycles (blind `/health` waits, backgrounded `vllm serve`) in new code | `benchmarking/check_runners.py`, pre-commit hook (`pre-commit install`) |
 | JSONL, CSV and Parquet | `benchmarking.artifacts.read_jsonl()`, `write_csv()`, `write_parquet()` |
 | Semantic work and roofline estimates | `benchmarking.roofline.estimate(operation, metadata, hardware)` |
 | Profiler resource-demand reference | `benchmarking.roofline.utilization_reference(duration_ns, compute_pct, memory_pct)` |
@@ -57,6 +62,10 @@ When deploying remotely, preserve the package layout by copying `benchmarking/*.
 
 `nsys_shapes.py` reads native PyTorch input-size annotations from an attached NSYS SQLite export (`t`). It associates eager launches through enclosing CPU annotations and graph replays through process-scoped node identities and clone links. Capturing graph construction is required for graph provenance. `estimate_shapes()` prices supported operator semantics only with a declared operand precision. Unknown dtypes, operations or ambiguous associations remain unsupported. This module requires DuckDB and pandas, the pure roofline module does not.
 
-Add generic operations here and keep experiment-specific decisions at the call site. Prefer small functions and explicit policies. The current layer does not provide remote scheduling, workload planning, statistical comparisons or profiler ingestion. Search existing experiments before implementing these and extract shared code when adding a second consumer.
+Add generic operations here and keep experiment-specific decisions at the call site. Prefer small functions and explicit policies. The current layer does not provide workload planning, statistical comparisons or profiler ingestion. Extract shared code when adding a second consumer, rather than copying it from an old experiment.
+
+## Remote jobs
+
+`remote.mk` runs one job per `RUN_ID` in `~/runs/<RUN_ID>` on `REMOTE` and refuses an existing run directory, so every attempt keeps its own logs. It copies `DEPLOY_FILES` and this directory (`benchmarking/`) there, then `job.sh` starts `JOB` detached under `chg run` (`GPUS`, `GPU_IDS`, `CHG_TIMEOUT`, `JOB_ENV`). The job always ends by writing `status.txt` with `DONE exit=N elapsed_time=Xs`. `make wait` fails on a nonzero exit and also when the job died without writing it (killed, OOM, reboot), instead of waiting until a timeout. Run it in the background. `make fetch-results` rsyncs the run directory into `results/<RUN_ID>` without `inputs.json`, `profile_export_raw.jsonl`, `gpu_telemetry_export.jsonl` and `FETCH_EXCLUDE`. `REMOTE=local GPUS=0` runs everything on the local machine, which the tests use.
 
 Run `~/.venv/bin/python -m unittest discover -s benchmarking/tests`. For migrations, also compare metrics against saved artifacts and rebuild the affected report into its ignored `report/` directory. No model download or GPU startup is needed.

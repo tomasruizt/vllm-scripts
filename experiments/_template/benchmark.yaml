@@ -1,0 +1,47 @@
+# AIPerf config of one cell, rendered by run_cell() in benchmarking/serve.sh. Placeholders: __PORT__, __ARTIFACTS__,
+# __CONCURRENCIES__ and __DURATIONS__ from run_cell(), __MODEL__ and __DATASET__ from run.sh. SPEED-Bench throughput_1k
+# prompts, streamed chat completions of up to 1024 tokens, duration-bounded closed loop at one concurrency.
+schemaVersion: "2.0"
+randomSeed: 42
+sweep:
+  type: zip
+  parameters:
+    phases.profiling.concurrency: [__CONCURRENCIES__]
+    phases.profiling.duration: [__DURATIONS__]
+benchmark:
+  model: __MODEL__
+  endpoint:
+    url: http://127.0.0.1:__PORT__
+    type: chat
+    streaming: true
+    use_server_token_count: true
+    timeout: 120
+    extra:
+      max_completion_tokens: 1024
+  tokenizer:
+    name: __MODEL__
+  datasets:
+    - name: main
+      type: file
+      path: __DATASET__
+      format: speed_bench_throughput_1k
+      sampling: shuffle
+      random_seed: 42
+  phases:
+    - name: profiling
+      type: concurrency
+      concurrency: 32
+      duration: 30
+      grace_period: 120
+  server_metrics:
+    enabled: true
+    urls: [http://127.0.0.1:__PORT__/metrics]
+    formats: [json]
+  artifacts:
+    dir: __ARTIFACTS__
+    summary: [json]
+    records: [jsonl]
+    raw: true
+    export_outputs_json: true
+  runtime:
+    ui: none

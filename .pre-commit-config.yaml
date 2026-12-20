@@ -1,0 +1,10 @@
+# Install once per clone: pre-commit install (e.g. from ~/.venv). Checks only the files of a commit.
+repos:
+  - repo: local
+    hooks:
+      - id: runner-lint
+        name: runner lint (server lifecycle via benchmarking/serve.sh)
+        entry: python3 benchmarking/check_runners.py --staged
+        language: system
+        files: (\.(sh|bash|mk|py)|(^|/)Makefile)$
+        exclude: ^benchmarking/(serve\.sh|check_runners\.py|tests/)

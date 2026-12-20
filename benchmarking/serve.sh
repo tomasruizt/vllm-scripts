@@ -1,16 +1,17 @@
 # Shared vLLM server lifecycle and AIPerf cells for experiment runners. Source it from a run.sh:
 #   source serve.sh
-#   serve_env "$VENV" "$SOURCE_TREE"
+#   serve_env "$VENV" "$(prepare_tree "$BUILT_TREE" "$COMMIT")"
 #   port=$(free_port); start_monitors "$dir"
 #   start_server "$dir" "$port" --model ... || handle failure
 #   check_capture "$dir" "$(capture_needed "$MAX_NUM_SEQS" "$spec")" || handle failure
 #   for cell in $(cells "$REPEATS" "$CONCURRENCIES"); do run_cell "$dir" "$cell" "$port" benchmark.yaml "$(duration ...)"; done
 #   stop_server; stop_monitors
-# The caller owns the server flags, the variant list and the workload policy.
-# Copy this file and host_load.sh next to the runner when deploying.
+# The caller owns the server flags, the variant list and the workload policy. experiments/_template/run.sh
+# is a complete A/B runner. benchmarking/remote.mk deploys this directory with the runner.
 
 SERVER_PID=""
 MONITOR_PIDS=""
+CELL_FAILURES=0
 AIPERF=${AIPERF:-$HOME/code/aiperf-venv/bin/aiperf}
 SERVE_LIB_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -21,6 +22,27 @@ serve_env() {
     export PATH=$venv/bin:$PATH:${CUDA_HOME:-/usr/local/cuda}/bin
     export PYTHONPATH=$source
     PYTHON=$venv/bin/python
+}
+
+# Print a tree that holds COMMIT of the vLLM repo at BUILT and reuses BUILT's compiled extensions, so one
+# venv serves several commits (serve_env "$BUILT/.venv" TREE). The tree is a git worktree at
+# TREES_DIR/<sha> plus copies of BUILT's ignored build outputs under vllm/ (.so files, _version.py,
+# vendored third_party). Refuses when the compiled sources of BUILT and COMMIT differ.
+prepare_tree() {
+    local built=$1 commit=$2 sha dst
+    sha=$(git -C "$built" rev-parse -q --verify "$commit^{commit}") \
+        || { git -C "$built" fetch -q origin "$commit" && sha=$(git -C "$built" rev-parse --verify "$commit^{commit}"); } || return 1
+    if ! git -C "$built" diff --quiet "$sha" -- csrc cmake CMakeLists.txt setup.py; then
+        echo "prepare_tree: compiled sources of $built differ from $commit, build $commit separately" >&2
+        return 1
+    fi
+    git -C "$built" diff --quiet "$sha" -- requirements \
+        || echo "prepare_tree: warning, requirements of $built differ from $commit" >&2
+    dst=${TREES_DIR:-$HOME/code/vllm-trees}/${sha:0:12}
+    [[ -e $dst ]] || git -C "$built" worktree add -q --detach "$dst" "$sha" >&2 || return 1
+    (cd "$built" && git ls-files -z -oi --exclude-standard -- vllm ':(exclude,glob)**/__pycache__/**' | tar --null -T - -cf -) \
+        | tar -xf - -C "$dst" || return 1
+    echo "$dst"
 }
 
 # A port nobody listens on, so parallel servers on one host never share one.
@@ -86,8 +108,21 @@ cells() {
     done
 }
 
+# Sessions r<repeat>-<arm> for A/B runs (REPEATS is a list like for cells): odd repeats run the ARMS in the
+# given order, even repeats in reverse (ABBA), so drift over time does not favor one arm.
+sessions() {
+    local repeats=$1 repeat i
+    shift
+    for repeat in $repeats; do
+        if (( repeat % 2 )); then for (( i = 1; i <= $#; i++ )); do echo "r$repeat-${!i}"; done
+        else for (( i = $#; i >= 1; i-- )); do echo "r$repeat-${!i}"; done
+        fi
+    done
+}
+
 # Render the AIPerf TEMPLATE for one cell and run it against PORT. The template uses __PORT__,
 # __ARTIFACTS__, __CONCURRENCIES__ and __DURATIONS__, plus any KEY=VALUE pairs given as __KEY__.
+# A failed client run is logged and counted in CELL_FAILURES, so the runner can exit nonzero at the end.
 run_cell() {
     local dir=$1 cell=$2 port=$3 template=$4 duration=$5
     shift 5
@@ -108,7 +143,7 @@ run_cell() {
         server_alive || { kill "$client" 2>/dev/null; serve_log SERVER_DIED "$dir $cell"; }
         sleep 5
     done
-    wait "$client" || serve_log CELL_FAILED "$dir $cell"
+    wait "$client" || { serve_log CELL_FAILED "$dir $cell"; CELL_FAILURES=$((CELL_FAILURES + 1)); }
 }
 
 server_alive() { [[ -n $SERVER_PID ]] && kill -0 "$SERVER_PID" 2>/dev/null; }
