@@ -1,8 +1,9 @@
 #!/bin/bash
 # GSM8K with top-k/top-p sampling, main vs. the top_k_max change (3 runs each).
 # No per-request seed: a seed makes vLLM skip the FlashInfer sampler.
+# Usage: bash accuracy.sh <main-sha> <pr-sha>
 set -u
-source "$(dirname "$0")/common.sh"
+source "$(dirname "$0")/common.sh" "$@"
 
 main() {
   for variant in main top_k_max; do run_variant "$variant"; done

@@ -2,23 +2,12 @@
 # KV cache size of main vs. the PR head, and a GPU sync check on the PR's sampling path.
 # Usage: bash check.sh <main-sha> <pr-sha>
 set -u
-source "$(dirname "$0")/common.sh"
-MAIN_SHA=$1
-PR_SHA=$2
+source "$(dirname "$0")/common.sh" "$@"
 
 main() {
-  setup_trees
   for variant in main top_k_max; do run_variant "$variant"; done
   grep -H "GPU KV cache size" logs/check_serve_*/server.log
   echo "elapsed_time=${SECONDS}s"
-}
-
-setup_trees() {
-  git -C ${TREE[main]} fetch -q origin && git -C ${TREE[main]} checkout -q "$MAIN_SHA"
-  git -C ${TREE[top_k_max]} fetch -q origin && git -C ${TREE[top_k_max]} checkout -q "$PR_SHA"
-  (cd ${TREE[top_k_max]} && VLLM_USE_PRECOMPILED=1 uv pip install -q -e .)
-  (cd ${TREE[top_k_max]} && git ls-files --others --ignored --exclude-standard vllm \
-    | grep -v __pycache__ | cpio -pdmu ${TREE[main]} 2>/dev/null)
 }
 
 # The PR server runs with VLLM_GPU_SYNC_CHECK=error and serves requests with mixed

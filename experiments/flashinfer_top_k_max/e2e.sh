@@ -1,7 +1,8 @@
 #!/bin/bash
 # E2E TPOT of vLLM main vs. the top_k_max change, interleaved on one GPU.
+# Usage: bash e2e.sh <main-sha> <pr-sha>
 set -u
-source "$(dirname "$0")/common.sh"
+source "$(dirname "$0")/common.sh" "$@"
 declare -A PROMPTS=([1]=12 [16]=160 [64]=512 [256]=1024)
 
 main() {
